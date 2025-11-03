@@ -1,113 +1,114 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import './App.css';
+import TaskItem from './TaskItem';
 
 let nextId = 0;
 
 function App() {
-    const [taskText, setTaskText] = useState('');
-    const [tasks, setTasks] = useState([]);
+  const [taskText, setTaskText] = useState('');
+  
+  const [tasks, setTasks] = useState(() => {
+    const savedTasks = localStorage.getItem('todoTasks');
+    if (savedTasks) {
+      const parsedTasks = JSON.parse(savedTasks);
+      if (parsedTasks.length > 0) {
+        nextId = Math.max(...parsedTasks.map(t => t.id)) + 1;
+      }
+      return parsedTasks;
+    }
+    return [];
+  });
+  
+  useEffect(() => {
+    localStorage.setItem('todoTasks', JSON.stringify(tasks));
+  }, [tasks]);
 
-    const handleAddTask = () => {
-        if (taskText.trim() === '') {
-            return;
-        }
+  const handleAddTask = useCallback(() => {
+    if (taskText.trim() === '') {
+      return;
+    }
 
-        setTasks([
-            ...tasks,
-            { id: nextId++, name: taskText.trim(), isCompleted: false }
-        ]);
+    setTasks(prevTasks => [
+      ...prevTasks,
+      { id: nextId++, name: taskText.trim(), isCompleted: false }
+    ]);
+    
+    setTaskText('');
+  }, [taskText]); 
 
-        setTaskText('');
-    };
+  const handleToggleTask = useCallback((id) => {
+    setTasks(prevTasks => prevTasks.map(task => 
+      task.id === id ? { ...task, isCompleted: !task.isCompleted } : task
+    ));
+  }, []); 
 
-    const handleToggleTask = (id) => {
-        setTasks(tasks.map(task =>
-            task.id === id ? { ...task, isCompleted: !task.isCompleted } : task
-        ));
-    };
+  const handleRemoveTask = useCallback((id) => {
+    setTasks(prevTasks => prevTasks.filter(task => task.id !== id));
+  }, []); 
+  
+  const pendingTasks = tasks.filter(task => !task.isCompleted);
+  const completedTasks = tasks.filter(task => task.isCompleted);
 
-    const handleRemoveTask = (id) => {
-        setTasks(tasks.filter(task => task.id !== id));
-    };
+  return (
+    <div className="app-container">
+      <h1>To-Do List Manager</h1>
 
-    const pendingTasks = tasks.filter(task => !task.isCompleted);
-    const completedTasks = tasks.filter(task => task.isCompleted);
+      <div className="input-section">
+        <input
+          type="text"
+          placeholder="Enter new task"
+          value={taskText}
+          onChange={(e) => setTaskText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              handleAddTask();
+            }
+          }}
+        />
+        <button onClick={handleAddTask}>
+          Add Task
+        </button>
+      </div>
 
-    return (
-        <div className="app-container">
-            <h1>To-Do List Manager</h1>
-
-            <div className="input-section">
-                <input
-                    type="text"
-                    placeholder="Enter new task"
-                    value={taskText}
-                    onChange={(e) => setTaskText(e.target.value)}
-                    onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                            handleAddTask();
-                        }
-                    }}
+      <div className="columns-container">
+        
+        <div className="column pending-column">
+          <h2>Pending Tasks ({pendingTasks.length})</h2>
+          <div className="task-list">
+            {pendingTasks.length === 0 ? (
+              <p className="empty-message">No pending tasks.</p>
+            ) : (
+              pendingTasks.map((task) => (
+                <TaskItem 
+                  key={task.id} 
+                  task={task} 
+                  onToggle={handleToggleTask} 
+                  onRemove={handleRemoveTask} 
                 />
-                <button onClick={handleAddTask}>
-                    Add Task
-                </button>
-            </div>
-
-            <div className="columns-container">
-
-                <div className="column pending-column">
-                    <h2>Pending Tasks ({pendingTasks.length})</h2>
-                    <div className="task-list">
-                        {pendingTasks.length === 0 ? (
-                            <p className="empty-message">No pending tasks.</p>
-                        ) : (
-                            pendingTasks.map((task) => (
-                                <div key={task.id} className="task-item pending-item">
-                                    <span className="task-name">{task.name}</span>
-                                    <button
-                                        className="complete-button"
-                                        onClick={() => handleToggleTask(task.id)}
-                                    >
-                                        Done
-                                    </button>
-                                </div>
-                            ))
-                        )}
-                    </div>
-                </div>
-
-                <div className="column completed-column">
-                    <h2>Completed Tasks ({completedTasks.length})</h2>
-                    <div className="task-list">
-                        {completedTasks.length === 0 ? (
-                            <p className="empty-message">No completed tasks.</p>
-                        ) : (
-                            completedTasks.map((task) => (
-                                <div key={task.id} className="task-item completed-item">
-                                    <span className="task-name completed">{task.name}</span>
-                                    <div className="actions">
-                                        <button
-                                            className="revert-button"
-                                            onClick={() => handleToggleTask(task.id)}
-                                        >
-                                            Revert
-                                        </button>
-                                        <button
-                                            className="remove-button"
-                                            onClick={() => handleRemoveTask(task.id)}
-                                        >
-                                            Remove
-                                        </button>
-                                    </div>
-                                </div>
-                            ))
-                        )}
-                    </div>
-                </div>
-            </div>
+              ))
+            )}
+          </div>
         </div>
-    );
-}
 
+        <div className="column completed-column">
+          <h2>Completed Tasks ({completedTasks.length})</h2>
+          <div className="task-list">
+            {completedTasks.length === 0 ? (
+              <p className="empty-message">No completed tasks.</p>
+            ) : (
+              completedTasks.map((task) => (
+                <TaskItem 
+                  key={task.id} 
+                  task={task} 
+                  onToggle={handleToggleTask} 
+                  onRemove={handleRemoveTask} 
+                />
+              ))
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 export default App;
